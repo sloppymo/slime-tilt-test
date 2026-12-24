@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Tilt check</title>
+<style>
+body{margin:0;font:20px/1.45 system-ui,sans-serif;background:#1d1a17;color:#f6efde;text-align:center;padding:28px 18px}
+h1{font-size:28px;margin:0 0 10px}
+button{font:600 24px system-ui,sans-serif;padding:16px 34px;border:0;border-radius:18px;background:#ffd98a;color:#1d1a17}
+button:disabled{opacity:.5}
+#dish{position:relative;width:300px;height:300px;margin:24px auto;border-radius:50%;background:#3a332d;border:3px solid #f6efde55}
+#ball{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#ffb52e}
+#msg{min-height:60px;font-weight:600}
+#info{font-size:16px;opacity:.8}
+</style></head><body>
+<h1>Tilt check</h1>
+<p id="msg">This page can't run here. If this line stays, scripts are blocked here.</p>
+<button id="go" disabled>Turn on tilt</button>
+<div id="dish"><div id="ball"></div></div>
+<p id="info"></p>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)}, msg=$("msg"), go=$("go"), ball=$("ball"), info=$("info");
+  var D=window.DeviceOrientationEvent, seen=0, base=null, timer=0, perm="not asked";
+  var v=/Version\/([\d.]+)/.exec(navigator.userAgent);
+  function show(extra){
+    info.textContent="Safari version "+(v?v[1]:"unknown")+" | "+location.protocol+" | secure "+(window.isSecureContext?"yes":"no")+
+      " | screen "+screen.width+"x"+screen.height+" | permission "+perm+(extra?" | "+extra:"");
+  }
+  go.disabled=false; msg.textContent="Hold the iPad comfortably, then tap the button."; show();
+  function onTilt(e){
+    if(e.beta===null||e.gamma===null)return;
+    seen++;
+    if(!base)base={b:e.beta,g:e.gamma};
+    var a=(screen.orientation&&screen.orientation.angle)||window.orientation||0, r=a*Math.PI/180;
+    var g=e.gamma-base.g, b=e.beta-base.b;
+    var x=g*Math.cos(r)+b*Math.sin(r), y=b*Math.cos(r)-g*Math.sin(r), k=4, m=Math.hypot(x,y)*k, s=m>118?118/m:1;
+    ball.style.transform="translate("+(x*k*s)+"px,"+(y*k*s)+"px)";
+    if(seen===1)msg.textContent="It works! The ball should roll toward the low side.";
+    if(seen%10===1)show("tilt "+e.beta.toFixed(0)+", "+e.gamma.toFixed(0)+" | angle "+a);
+  }
+  function listen(){
+    window.addEventListener("deviceorientation",onTilt);
+    msg.textContent="Tilt the iPad now...";
+    clearTimeout(timer);
+    timer=setTimeout(function(){if(!seen){msg.textContent="No tilt signal arrived.";show("no events")}},4000);
+  }
+  go.addEventListener("click",function(){
+    base=null;
+    if(!D){msg.textContent="Tilt isn't available when the page is opened this way.";perm="unavailable";show();return}
+    if(typeof D.requestPermission==="function"){
+      D.requestPermission().then(function(p){perm=p;show();if(p==="granted")listen();else msg.textContent="Tilt permission was refused.";})
+        .catch(function(e){perm="error "+e.name;msg.textContent="Tilt couldn't be turned on here.";show();});
+    }else{perm="not needed";show();listen();}
+  });
+})();
+</script></body></html>
